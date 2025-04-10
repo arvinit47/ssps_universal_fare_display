@@ -67,7 +67,8 @@ function registerQuitShortcut() {
 }
 
 function initializeSerialPort() {
-  const portName = "/dev/pts/2";
+  const portName = "/dev/serial0";
+  // const portName = "/dev/pts/2";
   // const portName = "/dev/pts/3";
 
   try {
