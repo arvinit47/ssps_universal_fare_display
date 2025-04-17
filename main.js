@@ -1,24 +1,33 @@
-const { app, BrowserWindow, ipcMain, globalShortcut } = require("electron");
+const {
+  app,
+  BrowserWindow,
+  globalShortcut,
+  dialog,
+  ipcMain,
+} = require("electron");
 const path = require("path");
 const { SerialPort } = require("serialport");
 const { ReadlineParser } = require("@serialport/parser-readline");
 const { processData } = require("./utils_new");
+require("./controllers/electron");
+const Settings = require("./models/settings");
 const { testData1, testData, testData2, testData3 } = require("./test");
 
 let mainWindow;
 let serialPort;
 let parser;
 let serialPortData = "";
+let currentPage = "index";
+let settingsData = null;
 
 function createWindow() {
   mainWindow = new BrowserWindow({
     // width: 800,
     // height: 600,
-    fullscreen: true,
-    kiosk: true,
-    frame: false,
-    // alwaysOnTop: true,
-    alwaysOnTop: false,
+    fullscreen: settingsData.fullscreen,
+    kiosk: settingsData.kiosk,
+    frame: settingsData.frame,
+    alwaysOnTop: settingsData.alwaysOnTop,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -26,25 +35,27 @@ function createWindow() {
     },
   });
 
-  // mainWindow.loadFile(path.join(__dirname, "views", "index.html"));
-  // mainWindow.loadFile(path.join(__dirname, "views", "index-2.html"));
   mainWindow.loadFile(path.join(__dirname, "views", "index3.html"));
 
-  // mainWindow.webContents.openDevTools();
+  if (settingsData.openDevTools) mainWindow.webContents.openDevTools();
 
   initializeSerialPort();
   registerQuitShortcut();
 
-  // simulateDataTransmission1(testData2);
-  // simulateDataTransmission1(testData1);
   // simulateDataTransmission1(testData3);
 
-  // setTimeout(function () {
-  //   simulateDataTransmission(testData1);
-  // }, 5000);
+  // mainWindow.on("closed", () => {
+  //   mainWindow = null;
+  // });
 
   mainWindow.on("closed", () => {
     mainWindow = null;
+    if (serialPort && serialPort.isOpen) {
+      serialPort.close((err) => {
+        if (err) console.error("Error closing port:", err.message);
+        serialPort = null;
+      });
+    }
   });
   globalShortcut.register("CommandOrControl+Q", () => {
     app.quit();
@@ -52,29 +63,81 @@ function createWindow() {
 }
 
 function registerQuitShortcut() {
+  globalShortcut.unregisterAll();
+
   const ret = globalShortcut.register("CommandOrControl+Q", () => {
     app.quit();
+  });
+
+  globalShortcut.register("CommandOrControl+A", () => {
+    if (currentPage === "index") {
+      openAdminSettings();
+    }
+  });
+
+  globalShortcut.register("CommandOrControl+Shift+D", () => {
+    openDeveloperSettings();
   });
 
   if (!ret) {
     console.error("Failed to register quit shortcut");
   }
-
-  console.log(
-    "Shortcut registered:",
-    globalShortcut.isRegistered("CommandOrControl+Q")
-  );
 }
 
+// function initializeSerialPort() {
+//   if (serialPort) {
+//     serialPort.close((err) => {
+//       if (err) console.error("Error closing previous port:", err.message);
+//       createNewSerialPort();
+//     });
+//   } else {
+//     createNewSerialPort();
+//   }
+// }
+
+// function createNewSerialPort() {
+//   const portName = settingsData ? `${settingsData.port}` : "/dev/serial0";
+//   const baudRate = settingsData ? Number(settingsData.baudRate) : 9600;
+
+//   try {
+//     serialPort = new SerialPort({
+//       path: portName,
+//       baudRate: baudRate,
+//       autoOpen: false,
+//     });
+
+//     const openPort = (retries = 3) => {
+//       serialPort.open((err) => {
+//         if (err) {
+//           if (retries > 0) {
+//             console.log(`Retrying... ${retries} attempts left`);
+//             setTimeout(() => openPort(retries - 1), 1000);
+//           } else {
+//             console.error("Final error opening port:", err.message);
+//             mainWindow.webContents.send("serial-error", err.message);
+//           }
+//           return;
+//         }
+//         console.log(`Serial Port ${portName} is Open`);
+//       });
+//     };
+
+//     openPort();
+//   } catch (err) {
+//     console.error("Serial port initialization error:", err.message);
+//   }
+// }
+
 function initializeSerialPort() {
-  const portName = "/dev/serial0";
+  const portName = settingsData ? `${settingsData.port}` : "/dev/serial0";
+  const baudRate = settingsData ? Number(settingsData.baudRate) : 9600;
   // const portName = "/dev/pts/2";
   // const portName = "/dev/pts/3";
 
   try {
     serialPort = new SerialPort({
       path: portName,
-      baudRate: 9600,
+      baudRate: baudRate,
       autoOpen: false,
     });
 
@@ -104,13 +167,6 @@ function initializeSerialPort() {
       }
     });
 
-    // parser.on("data", (data) => {
-    //   // serialPortData += data;
-    //   if (mainWindow) {
-    //     mainWindow.webContents.send("serial-data", processData(data));
-    //   }
-    // });
-
     serialPort.on("error", (err) => {
       console.error("Serial port error:", err.message);
       if (mainWindow) {
@@ -122,31 +178,109 @@ function initializeSerialPort() {
   }
 }
 
-app.whenReady().then(createWindow);
+async function updateSettings() {
+  const data = await Settings.fetchData();
+  settingsData = data;
+  return data;
+}
 
-app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") {
-    app.quit();
+async function openAdminSettings() {
+  const result = await dialog.showMessageBox(mainWindow, {
+    type: "info",
+    title: "Admin Settings",
+    message: "Open Admin Settings",
+    buttons: ["Yes", "No"],
+  });
+
+  if (result.response === 0 && mainWindow) {
+    currentPage = "settings";
+    mainWindow
+      .loadFile(path.join(__dirname, "views", "settings.html"))
+      .then(() => {
+        mainWindow.webContents.send("settings-data", settingsData);
+      });
+  }
+}
+
+// async function openAdminSettings() {
+//   const focusedWindow = BrowserWindow.getFocusedWindow();
+//   if (!focusedWindow) return;
+
+//   const result = await dialog.showMessageBox(focusedWindow, {
+//     type: "info",
+//     title: "Admin Settings",
+//     message: "Open Admin Settings",
+//     buttons: ["Yes", "No"],
+//   });
+
+//   if (result.response === 0) {
+//     currentPage = "settings";
+//     focusedWindow
+//       .loadFile(path.join(__dirname, "views", "settings.html"))
+//       .then(() => {
+//         focusedWindow.webContents.send("settings-data", settingsData);
+//       });
+//   }
+// }
+
+async function openDeveloperSettings() {
+  const result = await dialog.showMessageBox(mainWindow, {
+    type: "info",
+    title: "Developer Settings",
+    message: "Open Developer Settings",
+    buttons: ["Yes", "No"],
+  });
+
+  if (result.response === 0 && mainWindow) {
+    currentPage = "developer";
+    mainWindow
+      .loadFile(path.join(__dirname, "views", "developer.html"))
+      .then(() => {
+        mainWindow.webContents.send("settings-data", settingsData);
+      });
+  }
+}
+
+ipcMain.on("change-screen", async (event, data) => {
+  if (data === "index") {
+    await updateSettings();
+    currentPage = "index";
+
+    if (mainWindow) {
+      mainWindow.removeAllListeners("closed");
+
+      mainWindow.on("closed", () => {
+        mainWindow = null;
+        serialPort.close();
+        createWindow();
+      });
+      mainWindow.close();
+    } else {
+      createWindow();
+    }
   }
 });
 
-app.on("activate", () => {
-  if (BrowserWindow.getAllWindows().length === 0) {
-    createWindow();
-  }
-});
+// ipcMain.on("change-screen", async (event, data) => {
+//   if (data === "index") {
+//     await updateSettings();
+//     currentPage = "index";
 
-// IPC communication for port management
-ipcMain.handle("get-ports", async () => {
-  return await SerialPort.list();
-});
+//     if (mainWindow) {
+//       mainWindow.removeAllListeners("closed");
 
-ipcMain.on("change-port", (event, portInfo) => {
-  if (serialPort && serialPort.isOpen) {
-    serialPort.close();
-  }
-  initializeSerialPort(portInfo.path, portInfo.baudRate);
-});
+//       mainWindow.on("closed", () => {
+//         mainWindow = null;
+//         serialPort = null;
+//         createWindow();
+//       });
+
+//       mainWindow.close();
+//     } else {
+//       createWindow();
+//     }
+//   }
+// });
 
 function simulateDataTransmission(data) {
   mainWindow.webContents.send("serial-data", data);
@@ -170,3 +304,22 @@ function simulateDataTransmission1(data) {
     }, i * 1000);
   });
 }
+
+async function initializeApp() {
+  await updateSettings();
+  createWindow();
+}
+
+app.whenReady().then(initializeApp);
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") {
+    app.quit();
+  }
+});
+
+app.on("activate", () => {
+  if (BrowserWindow.getAllWindows().length === 0) {
+    createWindow();
+  }
+});

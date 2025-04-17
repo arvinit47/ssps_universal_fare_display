@@ -1,0 +1,13 @@
+{
+  "port": "/dev/pts/3",
+  "baudRate": "9600",
+  "operator": "MUKESH KUMAR",
+  "counter": "16",
+  "station": "NEW DELHI",
+  "zone": "NDLS",
+  "openDevTools": false,
+  "alwaysOnTop": false,
+  "fullscreen": false,
+  "kiosk": false,
+  "frame": true
+}
