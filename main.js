@@ -150,9 +150,10 @@ function initializeSerialPort() {
       console.log(`Serial Port ${portName} is Open`);
     });
 
-    parser = serialPort.pipe(new ReadlineParser({ delimiter: "\n" }));
-
-    parser.on("data", (data) => {
+    serialPort.on("data", (raw) => {
+      console.log("Raw HEX:", raw.toString("hex"));
+      console.log("Raw ASCII:", raw.toString());
+      const data = raw.toString();
       if (data.slice(1, 3) == "13") {
         mainWindow.webContents.send("clear-screen", "clear");
         serialPortData = "";
@@ -166,6 +167,24 @@ function initializeSerialPort() {
         }
       }
     });
+
+    // parser = serialPort.pipe(new ReadlineParser({ delimiter: "\n" }));
+
+    // parser.on("data", (data) => {
+    //   console.log("data: ", data);
+    //   if (data.slice(1, 3) == "13") {
+    //     mainWindow.webContents.send("clear-screen", "clear");
+    //     serialPortData = "";
+    //   } else {
+    //     serialPortData += data;
+    //     if (serialPortData) {
+    //       mainWindow.webContents.send(
+    //         "serial-data",
+    //         processData(serialPortData)
+    //       );
+    //     }
+    //   }
+    // });
 
     serialPort.on("error", (err) => {
       console.error("Serial port error:", err.message);
@@ -309,7 +328,13 @@ async function initializeApp() {
   await updateSettings();
   createWindow();
 }
-
+app.commandLine.appendSwitch("disable-gpu");
+app.commandLine.appendSwitch("disable-software-rasterizer");
+app.commandLine.appendSwitch("disable-gpu-compositing");
+app.commandLine.appendSwitch("disable-gpu-sandbox");
+app.commandLine.appendSwitch("disable-accelerated-2d-canvas");
+app.commandLine.appendSwitch("disable-accelerated-video-decode");
+app.disableHardwareAcceleration();
 app.whenReady().then(initializeApp);
 
 app.on("window-all-closed", () => {
