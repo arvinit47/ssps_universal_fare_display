@@ -285,14 +285,14 @@ function createJson(data, code) {
 
   if (code.toString() === "03") {
     // console.log("❌❌data_287: ", data);
-    const dateData = data.slice(4, 6); // old
-    // const dateData = data.slice(5, 7);
+    // const dateData = data.slice(4, 6); // old
+    const dateData = data.slice(5, 7);
     return (JSON = { dateData });
   }
 
   if (code.toString() === "04") {
-    const monthData = data.slice(4, 6); // old
-    // const monthData = data.slice(5, 7);
+    // const monthData = data.slice(4, 6); // old
+    const monthData = data.slice(5, 7);
     return (JSON = { monthData });
   }
 
