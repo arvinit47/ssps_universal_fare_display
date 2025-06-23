@@ -247,7 +247,7 @@ const transcationCode = {
   PART: "PARTIAL CANCELLATION",
 };
 
-export function processData(data, mainWindow, serialPortData) {
+export function processData(data) {
   //   const data = "$0126NDLS:NEW DELHI:NEW DELHI:^$0226HYD:HYDERABAD:HYDERABAD:^";
 
   //   const x = data.split("$").map((e) => e.split("^")[0]);

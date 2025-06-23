@@ -164,14 +164,19 @@ function initializeSerialPort() {
       if (data.slice(1, 3) == "13") {
         mainWindow.webContents.send("clear-screen", "clear");
         serialPortData = "";
+        return;
+      }
+
+      if (data.includes("$13")) {
+        const index = data.indexOf("$13");
+        const processedData = data.slice(index);
+        serialPortData = processedData;
       } else {
         serialPortData += data;
-        if (serialPortData) {
-          mainWindow.webContents.send(
-            "serial-data",
-            processData(serialPortData, mainWindow, serialPortData)
-          );
-        }
+      }
+
+      if (serialPortData) {
+        mainWindow.webContents.send("serial-data", processData(serialPortData));
       }
     });
 
