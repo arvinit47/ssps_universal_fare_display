@@ -247,7 +247,7 @@ const transcationCode = {
   PART: "PARTIAL CANCELLATION",
 };
 
-export function processData(data) {
+export function processData(data, mainWindow, serialPortData) {
   //   const data = "$0126NDLS:NEW DELHI:NEW DELHI:^$0226HYD:HYDERABAD:HYDERABAD:^";
 
   //   const x = data.split("$").map((e) => e.split("^")[0]);
@@ -285,12 +285,14 @@ function createJson(data, code) {
 
   if (code.toString() === "03") {
     // console.log("❌❌data_287: ", data);
-    const dateData = data.slice(4, 6);
+    const dateData = data.slice(4, 6); // old
+    // const dateData = data.slice(5, 7);
     return (JSON = { dateData });
   }
 
   if (code.toString() === "04") {
-    const monthData = data.slice(4, 6);
+    const monthData = data.slice(4, 6); // old
+    // const monthData = data.slice(5, 7);
     return (JSON = { monthData });
   }
 

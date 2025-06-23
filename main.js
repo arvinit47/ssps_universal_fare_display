@@ -75,6 +75,13 @@ function registerQuitShortcut() {
     }
   });
 
+  globalShortcut.register("CommandOrControl+SHIFT+C", () => {
+    if (currentPage === "index") {
+      mainWindow.webContents.send("clear-screen", "clear");
+      serialPortData = "";
+    }
+  });
+
   globalShortcut.register("CommandOrControl+Shift+D", () => {
     openDeveloperSettings();
   });
@@ -162,7 +169,7 @@ function initializeSerialPort() {
         if (serialPortData) {
           mainWindow.webContents.send(
             "serial-data",
-            processData(serialPortData)
+            processData(serialPortData, mainWindow, serialPortData)
           );
         }
       }
