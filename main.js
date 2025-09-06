@@ -36,6 +36,15 @@ function createWindow() {
   });
 
   mainWindow.loadFile(path.join(__dirname, "views", "index3.html"));
+  //fOR ADMIN SETTING
+  // after mainWindow.loadFile(...)
+  mainWindow.loadFile(path.join(__dirname, "views", "index3.html"));
+
+  // send settings to renderer once the page finishes loading
+  mainWindow.webContents.on("did-finish-load", () => {
+    // settingsData is set by updateSettings() before createWindow()
+    mainWindow.webContents.send("settings-data", settingsData || {});
+  });
 
   if (settingsData.openDevTools) mainWindow.webContents.openDevTools();
 
@@ -135,12 +144,152 @@ function registerQuitShortcut() {
 //   }
 // }
 
+// function initializeSerialPort() {
+//   const portName = settingsData ? `${settingsData.port}` : "/dev/serial0";
+//   const baudRate = settingsData ? Number(settingsData.baudRate) : 9600;
+//   // const portName = "/dev/pts/2";
+//   // const portName = "/dev/pts/3";
+
+//   try {
+//     serialPort = new SerialPort({
+//       path: portName,
+//       baudRate: baudRate,
+//       autoOpen: false,
+//     });
+
+//     serialPort.open((err) => {
+//       if (err) {
+//         console.error("Error opening port:", err.message);
+//         mainWindow.webContents.send("serial-error", err.message);
+//         return;
+//       }
+//       console.log(`Serial Port ${portName} is Open`);
+//     });
+
+//     // in main.js - ensure serialPortData, mainWindow are in scope
+// serialPort.on("data", (raw) => {
+//   try {
+//     const hex = raw.toString("hex");
+//     const ascii = raw.toString();
+//     console.log("Raw HEX:", hex);
+//     console.log("Raw ASCII:", ascii);
+
+//     // Special clear control (retain your existing logic)
+//     if (ascii.slice(1, 3) === "13") {
+//       if (mainWindow) mainWindow.webContents.send("clear-screen", "clear");
+//       serialPortData = "";
+//       return;
+//     }
+
+//     // Append or re-sync on $13 marker as you did
+//     if (ascii.includes("$13")) {
+//       const idx = ascii.indexOf("$13");
+//       serialPortData = ascii.slice(idx);
+//     } else {
+//       serialPortData += ascii;
+//     }
+
+//     // Protect buffer size
+//     const MAX_BUFFER = 20 * 1024; // 20 KB, tune if needed
+//     if (serialPortData.length > MAX_BUFFER) {
+//       console.warn("serialPortData overflow — clearing buffer");
+//       if (mainWindow) mainWindow.webContents.send("serial-error", "buffer-overflow-cleared");
+//       serialPortData = "";
+//       return;
+//     }
+
+//     // Only attempt parse when we have at least one complete frame
+//     if (!serialPortData.includes("^")) {
+//       return; // wait for more data
+//     }
+
+//     // Call processData and handle its structured result
+//     let result;
+//     try {
+//       result = processData(serialPortData);
+//     } catch (procErr) {
+//       console.error("processData threw unexpectedly:", procErr);
+//       if (mainWindow) mainWindow.webContents.send("serial-error", `processData-exception: ${procErr.message || procErr}`);
+//       // Clear buffer to recover (optional)
+//       serialPortData = "";
+//       return;
+//     }
+
+//     // result is { parsed, errors } (or fallback object)
+//     const parsed = result.parsed ?? (result.parsed === undefined ? (result || {}) : result.parsed);
+//     const errors = result.errors ?? null;
+
+//     if (errors) {
+//       console.warn("parse errors:", errors);
+//       if (mainWindow) mainWindow.webContents.send("serial-parse-errors", errors);
+//     }
+
+//     // send parsed if non-empty
+//     if (parsed && Object.keys(parsed).length > 0) {
+//       if (mainWindow) mainWindow.webContents.send("serial-data", parsed);
+//       // remove processed frames from buffer up to last '^'
+//       const lastIdx = serialPortData.lastIndexOf("^");
+//       serialPortData = serialPortData.slice(lastIdx + 1);
+//     } else {
+//       // nothing parsed — keep buffer or optionally clear small junk
+//       // serialPortData = ""; // optional policy
+//     }
+//   } catch (handlerErr) {
+//     // This top-level catch prevents the 'data' event handler from dying
+//     console.error("Unhandled error in serial data handler:", handlerErr);
+//     if (mainWindow) mainWindow.webContents.send("serial-error", handlerErr.message || String(handlerErr));
+//     // Optionally clear buffer to recover
+//     // serialPortData = "";
+//   }
+// });
+
+// process.on("uncaughtException", (err) => {
+//   console.error("UNCAUGHT EXCEPTION:", err);
+//   // optionally: write to a file or notify renderer
+// });
+
+// process.on("unhandledRejection", (reason) => {
+//   console.error("UNHANDLED PROMISE REJECTION:", reason);
+// });
+
+
+//     // parser = serialPort.pipe(new ReadlineParser({ delimiter: "\n" }));
+
+//     // parser.on("data", (data) => {
+//     //   console.log("data: ", data);
+//     //   if (data.slice(1, 3) == "13") {
+//     //     mainWindow.webContents.send("clear-screen", "clear");
+//     //     serialPortData = "";
+//     //   } else {
+//     //     serialPortData += data;
+//     //     if (serialPortData) {
+//     //       mainWindow.webContents.send(
+//     //         "serial-data",
+//     //         processData(serialPortData)
+//     //       );
+//     //     }
+//     //   }
+//     // });
+
+//     serialPort.on("error", (err) => {
+//       console.error("Serial port error:", err.message);
+//       if (mainWindow) {
+//         mainWindow.webContents.send("serial-error", err.message);
+//       }
+//     });
+//   } catch (err) {
+//     console.error("Serial port initialization error:", err.message);
+//   }
+// }
+
 function initializeSerialPort() {
   const portName = settingsData ? `${settingsData.port}` : "/dev/serial0";
   const baudRate = settingsData ? Number(settingsData.baudRate) : 9600;
-  // const portName = "/dev/pts/2";
-  // const portName = "/dev/pts/3";
 
+  openSerialPort(portName, baudRate);
+}
+
+function openSerialPort(portName, baudRate) {
   try {
     serialPort = new SerialPort({
       path: portName,
@@ -150,64 +299,100 @@ function initializeSerialPort() {
 
     serialPort.open((err) => {
       if (err) {
-        console.error("Error opening port:", err.message);
-        mainWindow.webContents.send("serial-error", err.message);
+        console.error(`❌ Error opening ${portName}:`, err.message);
+        mainWindow?.webContents.send("serial-error", err.message);
+        scheduleReconnect(portName, baudRate);
         return;
       }
-      console.log(`Serial Port ${portName} is Open`);
+      console.log(`✅ Serial Port ${portName} is Open`);
+      setupSerialListeners(portName, baudRate);
     });
+  } catch (err) {
+    console.error("❌ Serial port initialization error:", err.message);
+    scheduleReconnect(portName, baudRate);
+  }
+}
 
-    serialPort.on("data", (raw) => {
-      console.log("Raw HEX:", raw.toString("hex"));
-      console.log("Raw ASCII:", raw.toString());
-      const data = raw.toString();
-      if (data.slice(1, 3) == "13") {
-        mainWindow.webContents.send("clear-screen", "clear");
+function setupSerialListeners(portName, baudRate) {
+  if (!serialPort) return;
+
+  serialPort.on("data", (raw) => {
+    try {
+      const ascii = raw.toString();
+      console.log("Raw ASCII:", ascii);
+
+      if (ascii.slice(1, 3) === "13") {
+        mainWindow?.webContents.send("clear-screen", "clear");
         serialPortData = "";
         return;
       }
 
-      if (data.includes("$13")) {
-        const index = data.indexOf("$13");
-        const processedData = data.slice(index);
-        serialPortData = processedData;
+      if (ascii.includes("$13")) {
+        const idx = ascii.indexOf("$13");
+        serialPortData = ascii.slice(idx);
       } else {
-        serialPortData += data;
+        serialPortData += ascii;
       }
 
-      if (serialPortData) {
-        mainWindow.webContents.send("serial-data", processData(serialPortData));
+      if (serialPortData.length > 20 * 1024) {
+        console.warn("⚠️ Buffer overflow, clearing");
+        mainWindow?.webContents.send("serial-error", "buffer-overflow-cleared");
+        serialPortData = "";
+        return;
       }
-    });
 
-    // parser = serialPort.pipe(new ReadlineParser({ delimiter: "\n" }));
+      if (!serialPortData.includes("^")) return;
 
-    // parser.on("data", (data) => {
-    //   console.log("data: ", data);
-    //   if (data.slice(1, 3) == "13") {
-    //     mainWindow.webContents.send("clear-screen", "clear");
-    //     serialPortData = "";
-    //   } else {
-    //     serialPortData += data;
-    //     if (serialPortData) {
-    //       mainWindow.webContents.send(
-    //         "serial-data",
-    //         processData(serialPortData)
-    //       );
-    //     }
-    //   }
-    // });
-
-    serialPort.on("error", (err) => {
-      console.error("Serial port error:", err.message);
-      if (mainWindow) {
-        mainWindow.webContents.send("serial-error", err.message);
+      let result = {};
+      try {
+        result = processData(serialPortData);
+      } catch (procErr) {
+        console.error("processData error:", procErr);
+        mainWindow?.webContents.send("serial-error", procErr.message);
+        serialPortData = "";
+        return;
       }
-    });
-  } catch (err) {
-    console.error("Serial port initialization error:", err.message);
-  }
+
+      const parsed = result.parsed ?? result;
+      const errors = result.errors ?? null;
+
+      if (errors) {
+        console.warn("parse errors:", errors);
+        mainWindow?.webContents.send("serial-parse-errors", errors);
+      }
+
+      if (parsed && Object.keys(parsed).length > 0) {
+        mainWindow?.webContents.send("serial-data", parsed);
+        const lastIdx = serialPortData.lastIndexOf("^");
+        serialPortData = serialPortData.slice(lastIdx + 1);
+      }
+    } catch (err) {
+      console.error("Unhandled error in serial data handler:", err);
+      mainWindow?.webContents.send("serial-error", err.message);
+    }
+  });
+
+  serialPort.on("error", (err) => {
+    console.error("❌ Serial port error:", err.message);
+    mainWindow?.webContents.send("serial-error", err.message);
+    scheduleReconnect(portName, baudRate);
+  });
+
+  serialPort.on("close", () => {
+    console.warn("⚠️ Serial port closed. Will attempt reconnect...");
+    scheduleReconnect(portName, baudRate);
+  });
 }
+
+function scheduleReconnect(portName, baudRate) {
+  if (reconnectTimer) return; // already waiting
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    console.log(`🔄 Retrying to open ${portName}...`);
+    openSerialPort(portName, baudRate);
+  }, reconnectDelay);
+}
+
 
 async function updateSettings() {
   const data = await Settings.fetchData();

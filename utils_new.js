@@ -247,23 +247,86 @@ const transcationCode = {
   PART: "PARTIAL CANCELLATION",
 };
 
-export function processData(data) {
-  //   const data = "$0126NDLS:NEW DELHI:NEW DELHI:^$0226HYD:HYDERABAD:HYDERABAD:^";
+// export function processData(raw) { ... }
+export function processData(raw) {
+  const parsed = {};
+  const errors = [];
 
-  //   const x = data.split("$").map((e) => e.split("^")[0]);
-  //   console.log("data_131: ", data);
-  const x = data.split("$");
-  const y = x.reduce((acc, cur) => {
-    const code = cur.slice(0, 2);
-    if (code && !acc[code])
-      acc[CODES[code].access] = createJson(`$${cur}`, code);
-    return acc;
-  }, {});
-  // console.log("processed Data: ", y);
-  //   io.emit("serialData", y);
-  // console.log(Processed Data: '${data.trim()}');
-  return y;
+  try {
+    if (!raw || typeof raw !== "string") {
+      errors.push("input-not-string-or-empty");
+      return { parsed, errors };
+    }
+
+    // normalize CR/LF
+    const normalized = raw.replace(/\r/g, "").replace(/\n/g, "");
+    // Extract complete frames that start with $ and end with ^ (non-greedy)
+    const frameRegex = /\$[^$^]*?\^/g;
+    const frames = normalized.match(frameRegex) || [];
+
+    if (frames.length === 0) {
+      // No complete frames yet
+      return { parsed, errors: ["no-complete-frames-found"] };
+    }
+
+    frames.forEach((frame) => {
+      try {
+        // Defensive: collapse multiple leading $ if any
+        const f = frame.replace(/^\${2,}/, "$"); // turn $$... into $
+        // remove leading $ and trailing ^
+        const core = f.slice(1, -1); // e.g. "060401:" or "1107thUts:"
+        if (!core || core.length < 2) {
+          errors.push({ frame, reason: "frame-too-short" });
+          return;
+        }
+
+        const code = core.slice(0, 2);
+        if (!code) {
+          errors.push({ frame, reason: "missing-code" });
+          return;
+        }
+
+        const spec = CODES[code];
+        if (!spec) {
+          errors.push({ frame, code, reason: "unknown-code" });
+          return;
+        }
+
+        const accessKey = spec.access;
+        if (!accessKey) {
+          errors.push({ frame, code, reason: "missing-access-key" });
+          return;
+        }
+
+        // If already parsed an item for this accessKey, skip (mirrors original logic)
+        if (parsed[accessKey] !== undefined) {
+          errors.push({ frame, code, reason: "duplicate-access-skip" });
+          return;
+        }
+
+        // Optionally validate length field if your protocol uses it
+        // Example: if spec.length is a number, check payload length minimally
+        // But call createJson inside try/catch as it may be brittle
+        try {
+          const obj = createJson(f, code);
+          if (obj && typeof obj === "object") parsed[accessKey] = obj;
+          else {
+            errors.push({ frame, code, reason: "createJson-return-invalid" });
+          }
+        } catch (cjErr) {
+          errors.push({ frame, code, reason: "createJson-error", error: String(cjErr) });
+        }
+      } catch (frameErr) {
+        errors.push({ frame, reason: "frame-processing-exception", error: String(frameErr) });
+      }
+    });
+
+    return { parsed, errors: errors.length ? errors : null };
+  } catch (fatalErr) {
+    return { parsed: {}, errors: [{ reason: "processData-fatal", error: String(fatalErr) }] };
+  }
 }
+
 
 function createJson(data, code) {
   // console.log("line 267", data, code);
@@ -297,12 +360,18 @@ function createJson(data, code) {
   }
 
   if (code.toString() === "05") {
-    const adultData = data.slice(4, 6);
+    const start = 5;
+    const end = data.indexOf(":", start);
+    const adultData = data.slice(start, end === -1 ? undefined : end);
+    //const adultData = data.slice(5, 7);
     return (JSON = { adultData });
   }
 
   if (code.toString() === "06") {
-    const childData = data.slice(4, 6);
+    const start = 5;
+    const end = data.indexOf(":", start);
+    const childData = data.slice(start, end === -1 ? undefined : end);
+    //const childData = data.slice(5, 7);
     return (JSON = { childData });
   }
 
@@ -313,7 +382,11 @@ function createJson(data, code) {
   }
 
   if (code === "09") {
-    const Class = data.slice(5, 7);
+    //console.log("❌❌data_298: ", data);
+    const start = 5;
+    const end = data.indexOf(":", start);
+    const Class = data.slice(start, end === -1 ? undefined : end);
+
     return (JSON = { Class });
   }
 
@@ -414,6 +487,7 @@ function createJson(data, code) {
   if (code.toString() === "15") {
     const fullData = extractLengthAndData(data, 3);
     if (fullData) {
+      console.log("fullData_487: ", fullData);
       const [Operator, Terminal, WindowNo, ShiftNo] = fullData.split(":");
       return (JSON = { Operator, Terminal, WindowNo, ShiftNo });
     }
