@@ -298,8 +298,8 @@
       });
       window.electronAPI.onSerialData((event, data) => {
         //console.log("data in index 3", data);
-        const dataDiv = document.getElementById("data");
-        dataDiv.textContent = JSON.stringify(data, null, 2);
+        // const dataDiv = document.getElementById("data");
+        // dataDiv.textContent = JSON.stringify(data, null, 2);
         // source_station,
         if (data.source_station) {
           const sourceEl = document.getElementById("source_station");
