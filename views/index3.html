@@ -5,15 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Indian Railways</title>
     <style>
-
-       :root {
-      --black: #0d0d0d;
-      --white: #ffffff;
-      --accent: #e60000;
-      --yellow: #ffd400;
-      --muted: #333;
-      --cell-height: 92px;
-    }
+      :root {
+        --black: #0d0d0d;
+        --white: #ffffff;
+        --accent: #e60000;
+        --yellow: #ffd400;
+        --muted: #333;
+        --cell-height: 92px;
+      }
       * {
         box-sizing: border-box;
         margin: 0;
@@ -150,14 +149,20 @@
       }
 
       .meta-right {
-      display: flex;
-      align-items: center;
-      gap: 28px;
-      font-weight: 800;
-      font-size: 20px;
-    }
-    .meta-right .label { color: var(--yellow); margin-right:6px; }
-    .meta-right .value { color: var(--accent); font-weight:900; }
+        display: flex;
+        align-items: center;
+        gap: 28px;
+        font-weight: 800;
+        font-size: 20px;
+      }
+      .meta-right .label {
+        color: var(--yellow);
+        margin-right: 6px;
+      }
+      .meta-right .value {
+        color: var(--accent);
+        font-weight: 900;
+      }
 
       @media (max-width: 768px) {
         .header h1 {
@@ -224,9 +229,15 @@
             <span id="station">New Delhi</span>
           </div>
           <div class="meta-right">
-      <div><span class="label" >Terminal No:</span> <span class="value" id="terminal_no"></span></div>
-      <div><span class="label" >Window No:</span> <span class="value" id="window_no"></span></div>
-    </div>
+            <div>
+              <span class="label">Terminal No:</span>
+              <span class="value" id="terminal_no"></span>
+            </div>
+            <div>
+              <span class="label">Window No:</span>
+              <span class="value" id="window_no"></span>
+            </div>
+          </div>
         </div>
 
         <table>
@@ -284,6 +295,7 @@
       </div>
     </div>
 
+    <script src="../vendor/qrcode.min.js"></script>
     <script>
       function setText(id, value) {
         const el = document.getElementById(id);
@@ -383,12 +395,18 @@
         }
 
         // display_qr_code
-        if (data.qr_code) {
+        if (data.qr_code && data.qr_code.QRCode) {
           const el = document.getElementById("display_qr_code");
-          el.src = `https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(
-            data.qr_code.QRCode
-          )}&size=150x150`;
-          el.style.display = "block";
+
+          // toDataURL returns a PNG data URL
+          QRCode.toDataURL(data.qr_code.QRCode, { margin: 1, width: 150 })
+            .then((url) => {
+              el.src = url;
+              el.style.display = "block";
+            })
+            .catch((err) => {
+              console.error("QR generation failed:", err);
+            });
         }
       });
 
