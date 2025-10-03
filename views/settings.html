@@ -15,10 +15,13 @@
       <input type="number" id="counter" name="counter" /><br /><br />
 
       <label for="station">Station Name:</label>
-      <input type="text" id="station" name="station" required /><br /><br />
+      <input type="text" id="station" name="station"  /><br /><br />
 
       <label for="zone">Railway Zone Name:</label>
-      <input type="text" id="zone" name="zone" required /><br /><br />
+      <input type="text" id="zone" name="zone"  /><br /><br />
+
+       <label for="messageInput">Message:</label>
+       <input type="text" id="messageInput" name="message" /><br /><br />
 
       <button type="submit">Save Settings</button>
     </form>
@@ -31,12 +34,15 @@
           "operator",
           "counter",
           "station",
-          "zone",
+          "zone"
         ];
 
         elementIds.forEach((el) => {
           document.getElementById(el).value = data[el];
         });
+          // handle message separately (id != key)
+    document.getElementById("messageInput").value = data.message || "";
+  
       });
 
       document
@@ -51,6 +57,8 @@
             counter: document.getElementById("counter").value,
             station: document.getElementById("station").value,
             zone: document.getElementById("zone").value,
+            message: document.getElementById("messageInput").value,
+  
           };
 
           saveSettings(formData);
